@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IP Location Map</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" 
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" 
+          crossorigin=""/>
+    
+    <!-- Custom styles -->
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0e1117;
+            color: #fafafa;
+        }
+        
+        #map {
+            height: 100vh;
+            width: 100%;
+            border-radius: 12px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.4);
+        }
+        
+        .map-container {
+            padding: 10px;
+            background: #0e1117;
+        }
+        
+        /* Custom marker styles */
+        .custom-marker {
+            font-size: 28px;
+            text-align: center;
+            line-height: 1;
+            animation: bounceIn 0.8s ease-out, pulse 3s infinite;
+            filter: drop-shadow(2px 2px 6px rgba(0, 0, 0, 0.6));
+            cursor: pointer;
+            transition: transform 0.2s ease;
+        }
+        
+        .custom-marker:hover {
+            transform: scale(1.2);
+        }
+        
+        .custom-div-icon {
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+        }
+        
+        /* Popup styles */
+        .leaflet-popup-content-wrapper {
+            background: rgba(38, 39, 48, 0.95) !important;
+            color: #fafafa !important;
+            border-radius: 12px !important;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.5) !important;
+            border: 1px solid rgba(0, 212, 255, 0.3) !important;
+            backdrop-filter: blur(10px);
+        }
+        
+        .leaflet-popup-content {
+            margin: 16px 20px 12px 20px !important;
+            line-height: 1.5 !important;
+            font-size: 14px !important;
+            color: #fafafa !important;
+        }
+        
+        .leaflet-popup-content h4 {
+            color: #00d4ff !important;
+            margin: 0 0 12px 0 !important;
+            font-weight: 600 !important;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+        }
+        
+        .leaflet-popup-content p {
+            margin: 6px 0 !important;
+            color: #e0e0e0 !important;
+        }
+        
+        .leaflet-popup-content strong {
+            color: #00d4ff !important;
+        }
+        
+        .leaflet-popup-content a {
+            color: #00d4ff !important;
+            text-decoration: none !important;
+            font-weight: 500 !important;
+            transition: all 0.2s ease !important;
+        }
+        
+        .leaflet-popup-content a:hover {
+            color: #33e0ff !important;
+            text-shadow: 0 0 8px rgba(0, 212, 255, 0.5) !important;
+        }
+        
+        .leaflet-popup-tip {
+            background: rgba(38, 39, 48, 0.95) !important;
+            border: 1px solid rgba(0, 212, 255, 0.3) !important;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3) !important;
+        }
+        
+        /* Map controls styling */
+        .leaflet-control-zoom a {
+            background: rgba(38, 39, 48, 0.9) !important;
+            color: #00d4ff !important;
+            border: 1px solid rgba(0, 212, 255, 0.3) !important;
+            border-radius: 6px !important;
+            backdrop-filter: blur(10px) !important;
+            font-weight: bold !important;
+            transition: all 0.2s ease !important;
+        }
+        
+        .leaflet-control-zoom a:hover {
+            background: rgba(0, 212, 255, 0.2) !important;
+            border-color: #00d4ff !important;
+            transform: scale(1.05) !important;
+        }
+        
+        .leaflet-control-attribution {
+            background: rgba(14, 17, 23, 0.8) !important;
+            color: #a3a8b8 !important;
+            border-radius: 6px !important;
+            backdrop-filter: blur(5px) !important;
+        }
+        
+        .leaflet-control-attribution a {
+            color: #00d4ff !important;
+        }
+        
+        /* Loading indicator */
+        .loading-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(14, 17, 23, 0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            border-radius: 12px;
+        }
+        
+        .loading-spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid rgba(0, 212, 255, 0.2);
+            border-top: 4px solid #00d4ff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        /* Animations */
+        @keyframes bounceIn {
+            0% {
+                opacity: 0;
+                transform: scale(0.3) translateY(-200px);
+            }
+            50% {
+                opacity: 1;
+                transform: scale(1.05) translateY(0);
+            }
+            70% {
+                transform: scale(0.95);
+            }
+            100% {
+                transform: scale(1);
+            }
+        }
+        
+        @keyframes pulse {
+            0%, 100% {
+                transform: scale(1);
+                opacity: 1;
+            }
+            50% {
+                transform: scale(1.1);
+                opacity: 0.8;
+            }
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.5s ease-out;
+        }
+        
+        /* Responsive design */
+        @media (max-width: 768px) {
+            .custom-marker {
+                font-size: 24px;
+            }
+            
+            .leaflet-popup-content {
+                font-size: 13px !important;
+                margin: 12px 16px 10px 16px !important;
+            }
+            
+            .leaflet-popup-content h4 {
+                font-size: 16px !important;
+            }
+        }
+        
+        /* Accuracy radius circle */
+        .accuracy-circle {
+            fill: rgba(0, 212, 255, 0.1);
+            stroke: rgba(0, 212, 255, 0.4);
+            stroke-width: 2;
+            stroke-dasharray: 5, 5;
+        }
+    </style>
+</head>
+<body>
+    <div class="map-container">
+        <div id="loading" class="loading-overlay">
+            <div class="loading-spinner"></div>
+        </div>
+        <div id="map"></div>
+    </div>
+
+    <!-- Leaflet JavaScript -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" 
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" 
+            crossorigin=""></script>
+
+    <script>
+        // Map configuration
+        const MapConfig = {
+            defaultZoom: 10,
+            maxZoom: 18,
+            minZoom: 2,
+            tileLayer: {
+                url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+                attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, © <a href="https://carto.com/attributions">CARTO</a>',
+                subdomains: 'abcd'
+            }
+        };
+
+        class IPLocationMap {
+            constructor(containerId) {
+                this.containerId = containerId;
+                this.map = null;
+                this.marker = null;
+                this.accuracyCircle = null;
+                this.init();
+            }
+
+            init() {
+                this.initMap();
+                this.hideLoading();
+            }
+
+            initMap() {
+                // Initialize map
+                this.map = L.map(this.containerId, {
+                    center: [39.8283, -98.5795], // Center of US as default
+                    zoom: 4,
+                    zoomControl: true,
+                    scrollWheelZoom: true,
+                    doubleClickZoom: true,
+                    touchZoom: true,
+                    dragging: true,
+                    worldCopyJump: true,
+                    maxBounds: [[-90, -180], [90, 180]],
+                    maxBoundsViscosity: 1.0
+                });
+
+                // Add dark theme tile layer
+                L.tileLayer(MapConfig.tileLayer.url, {
+                    attribution: MapConfig.tileLayer.attribution,
+                    maxZoom: MapConfig.maxZoom,
+                    minZoom: MapConfig.minZoom,
+                    subdomains: MapConfig.tileLayer.subdomains
+                }).addTo(this.map);
+
+                // Add scale control
+                L.control.scale({
+                    position: 'bottomright',
+                    imperial: true,
+                    metric: true
+                }).addTo(this.map);
+            }
+
+            hideLoading() {
+                const loading = document.getElementById('loading');
+                if (loading) {
+                    loading.style.opacity = '0';
+                    setTimeout(() => {
+                        loading.style.display = 'none';
+                    }, 300);
+                }
+            }
+
+            showLocation(lat, lon, ipAddress, locationData = {}) {
+                // Clear existing marker and circle
+                this.clearMarkers();
+
+                // Create custom marker
+                const markerIcon = L.divIcon({
+                    html: '<div class="custom-marker">📍</div>',
+                    className: 'custom-div-icon',
+                    iconSize: [30, 30],
+                    iconAnchor: [15, 30],
+                    popupAnchor: [0, -30]
+                });
+
+                // Add marker with animation delay
+                setTimeout(() => {
+                    this.marker = L.marker([lat, lon], { icon: markerIcon })
+                        .addTo(this.map);
+
+                    // Create popup content
+                    const popupContent = this.createPopupContent(ipAddress, lat, lon, locationData);
+                    this.marker.bindPopup(popupContent, {
+                        maxWidth: 300,
+                        className: 'custom-popup'
+                    }).openPopup();
+
+                    // Add accuracy circle if radius is provided
+                    if (locationData.accuracy_radius) {
+                        this.accuracyCircle = L.circle([lat, lon], {
+                            radius: locationData.accuracy_radius * 1000, // Convert km to meters
+                            className: 'accuracy-circle',
+                            fillOpacity: 0.1,
+                            weight: 2,
+                            opacity: 0.4,
+                            color: '#00d4ff',
+                            fillColor: '#00d4ff'
+                        }).addTo(this.map);
+                    }
+
+                    // Center map on location
+                    this.map.setView([lat, lon], MapConfig.defaultZoom, {
+                        animate: true,
+                        duration: 1.0
+                    });
+
+                }, 300);
+            }
+
+            createPopupContent(ipAddress, lat, lon, locationData) {
+                const city = locationData.city || 'Unknown';
+                const country = locationData.country || 'Unknown';
+                const region = locationData.region || '';
+                const org = locationData.org || locationData.isp || '';
+                const timezone = locationData.timezone || '';
+
+                let content = `
+                    <h4>📍 ${ipAddress}</h4>
+                    <p><strong>📍 Location:</strong> ${city}${region ? `, ${region}` : ''}</p>
+                    <p><strong>🏳️ Country:</strong> ${country}</p>
+                    <p><strong>🌐 Coordinates:</strong> ${lat.toFixed(4)}, ${lon.toFixed(4)}</p>
+                `;
+
+                if (org) {
+                    content += `<p><strong>🏢 Organization:</strong> ${org}</p>`;
+                }
+
+                if (timezone) {
+                    content += `<p><strong>⏰ Timezone:</strong> ${timezone}</p>`;
+                }
+
+                if (locationData.accuracy_radius) {
+                    content += `<p><strong>🎯 Accuracy:</strong> ~${locationData.accuracy_radius} km radius</p>`;
+                }
+
+                content += `
+                    <hr style="border: none; border-top: 1px solid rgba(0, 212, 255, 0.3); margin: 12px 0;">
+                    <a href="https://www.google.com/maps/@${lat},${lon},15z" target="_blank">
+                        🗺️ Open in Google Maps
+                    </a>
+                    <br>
+                    <a href="https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}&zoom=15" target="_blank">
+                        🌍 View on OpenStreetMap
+                    </a>
+                `;
+
+                return content;
+            }
+
+            clearMarkers() {
+                if (this.marker) {
+                    this.map.removeLayer(this.marker);
+                    this.marker = null;
+                }
+                if (this.accuracyCircle) {
+                    this.map.removeLayer(this.accuracyCircle);
+                    this.accuracyCircle = null;
+                }
+            }
+
+            fitBounds(bounds) {
+                this.map.fitBounds(bounds, { padding: [20, 20] });
+            }
+
+            addClickListener(callback) {
+                this.map.on('click', callback);
+            }
+
+            // Utility methods for external access
+            getCenter() {
+                return this.map.getCenter();
+            }
+
+            setZoom(zoom) {
+                this.map.setZoom(zoom);
+            }
+
+            invalidateSize() {
+                if (this.map) {
+                    setTimeout(() => {
+                        this.map.invalidateSize();
+                    }, 100);
+                }
+            }
+        }
+
+        // Initialize map when DOM is ready
+        let mapInstance = null;
+        
+        function initMap() {
+            if (!mapInstance) {
+                mapInstance = new IPLocationMap('map');
+                
+                // Make instance globally accessible
+                window.mapInstance = mapInstance;
+                
+                // Listen for resize events
+                window.addEventListener('resize', () => {
+                    if (mapInstance) {
+                        mapInstance.invalidateSize();
+                    }
+                });
+            }
+        }
+
+        // Global function to show location (called from Streamlit)
+        window.showIPLocation = function(lat, lon, ipAddress, locationData = {}) {
+            if (mapInstance) {
+                mapInstance.showLocation(lat, lon, ipAddress, locationData);
+            } else {
+                // Initialize and then show location
+                initMap();
+                setTimeout(() => {
+                    if (mapInstance) {
+                        mapInstance.showLocation(lat, lon, ipAddress, locationData);
+                    }
+                }, 500);
+            }
+        };
+
+        // Initialize map on load
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initMap);
+        } else {
+            initMap();
+        }
+
+        // Example usage (for testing)
+        // window.showIPLocation(37.7749, -122.4194, '8.8.8.8', {
+        //     city: 'San Francisco',
+        //     country: 'United States',
+        //     org: 'Google LLC',
+        //     accuracy_radius: 50
+        // });
+    </script>
+</body>
+</html>
